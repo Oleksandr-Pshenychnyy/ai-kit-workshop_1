@@ -1,4 +1,4 @@
-﻿# Build output
+# Build output
 bin/
 obj/
 
@@ -18,3 +18,4 @@ TestResults/
 # Secrets - any secrets.*.json anywhere (real credentials); only the template is committed
 secrets.*.json
 !secrets.template.json
+.cr/
