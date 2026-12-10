@@ -1,3 +1,5 @@
+using System.ComponentModel.DataAnnotations;
+
 using LeoHR.Server.Shared.Models.Filter;
 
 namespace LeoHR.Server.Features.OnboardingFlows.Dto;
@@ -21,4 +23,9 @@ public record OnboardingTaskFilterModel(
     OnboardingTaskScope Scope = OnboardingTaskScope.All,
     OnboardingTaskListStatus Status = OnboardingTaskListStatus.Open,
     DateOnly? Today = null
+) : BaseFilterModel;
+
+/// <remarks><c>Today</c> is HR's local date: the server runs in UTC and can't know it.</remarks>
+public record StartingSoonFilterModel(
+    [Required] DateOnly? Today = null
 ) : BaseFilterModel;
