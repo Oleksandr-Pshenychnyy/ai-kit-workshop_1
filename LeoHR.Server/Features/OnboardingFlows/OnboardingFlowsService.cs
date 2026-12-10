@@ -27,6 +27,7 @@ public class OnboardingFlowsService(
     private const string TaskResourceName = OnboardingTaskQueries.TaskResourceName;
     private const int StartDateWindowYears = 1;
     private const string StartDateOutOfRangeMessage = "Start date must be within one year of today.";
+    private const int StartingSoonDays = 7;
 
     private readonly OnboardingFlowData data = new(db, employeeLookup, employeeApi, logger);
     private readonly OnboardingTaskQueries taskQueries = new(db, employeeLookup, employeeApi, logger);
@@ -59,6 +60,33 @@ public class OnboardingFlowsService(
         FlowWarningContext warningContext = await data.LoadWarningContext();
         HashSet<int> tasksWithFields = await data.ResolveTaskIdsWithFields([flow]);
         return Result.Ok(OnboardingFlowMapper.MapToDto(flow, names, warningContext, types, tasksWithFields));
+    }
+
+    public async Task<PagedResult<StartingSoonFlowDto>> GetStartingSoon(StartingSoonFilterModel filter)
+    {
+        DateOnly from = filter.Today!.Value;
+        DateOnly to = from.AddDays(StartingSoonDays);
+        IQueryable<OnboardingFlowEntity> query = db.OnboardingFlows
+            .AsNoTracking()
+            .Where(f => f.StartDate >= from && f.StartDate <= to);
+
+        int totalCount = await query.CountAsync();
+        query = query.OrderBy(f => f.StartDate).ThenBy(f => f.Id);
+        if (filter.PageNumber is > 0 && filter.PageSize is > 0)
+        {
+            query = query.Skip((filter.PageNumber.Value - 1) * filter.PageSize.Value).Take(filter.PageSize.Value);
+        }
+
+        var rows = await query.Select(f => new { f.Id, f.FullName, f.StartDate, f.ResponsiblePersonId }).ToListAsync();
+        Dictionary<string, string> names = await data.ResolveEmployeeNames(rows.Select(r => r.ResponsiblePersonId));
+
+        return new PagedResult<StartingSoonFlowDto>(
+            [.. rows.Select(r => new StartingSoonFlowDto(
+                r.Id,
+                r.FullName,
+                r.StartDate.ToDateTime(TimeOnly.MinValue, DateTimeKind.Utc),
+                names.GetValueOrDefault(r.ResponsiblePersonId)))],
+            totalCount);
     }
 
     public async Task<Result> ChangeResponsible(int id, ChangeResponsibleRequest request)
